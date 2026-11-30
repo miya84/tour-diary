@@ -1,14 +1,37 @@
 "use client";
 
-import { AdvancedMarker, Map, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { useEffect } from "react";
+import { AdvancedMarker, APILoadingStatus, Map, useApiLoadingStatus, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { Component, useEffect, type ReactNode } from "react";
 
 type Point = { id: string; lat: number; lng: number; number: number };
 
 const PRIMARY = "oklch(0.488 0.243 264.376)";
 
+// 지도에서 던진 렌더링 오류가 일정 전체로 번지지 않게 지도 영역에서 막는다.
+class MapErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <MapUnavailable /> : this.props.children;
+  }
+}
+
+function MapUnavailable() {
+  return (
+    <div className="flex aspect-4/3 w-full items-center justify-center rounded-2xl bg-muted px-5 text-center text-sm font-semibold text-foreground">
+      지도를 불러오지 못했습니다.
+    </div>
+  );
+}
+
 // 하루 동선: 번호 핀을 목록 순서대로 직선으로 잇고, 핀이 모두 보이게 지도를 맞춘다.
 export function DayRouteMap({ points }: { points: Point[] }) {
+  const status = useApiLoadingStatus();
+
+  if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) return <MapUnavailable />;
+
   if (!points.length) {
     return (
       <div className="flex aspect-4/3 w-full flex-col items-center justify-center gap-1.5 rounded-2xl bg-muted px-5 text-center text-sm text-muted-foreground">
@@ -19,6 +42,7 @@ export function DayRouteMap({ points }: { points: Point[] }) {
   }
 
   return (
+    <MapErrorBoundary>
     <div className="relative aspect-4/3 w-full overflow-hidden rounded-2xl ring-1 ring-foreground/10">
       <Map
         mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID"}
@@ -45,6 +69,7 @@ export function DayRouteMap({ points }: { points: Point[] }) {
         핀 {points.length}곳{points.length > 1 ? " · 순서대로 연결" : ""}
       </span>
     </div>
+    </MapErrorBoundary>
   );
 }
 
